@@ -1,0 +1,27 @@
+name: onfinance_consenzy
+description: >-
+  Flutter SDK for Consenzy, the DPDP Act (India) consent and Data Principal
+  rights API: principal-session client, typed models and Material 3 widgets.
+version: 0.1.0
+homepage: https://consenzy.onfinance.ai
+documentation: https://consenzy.onfinance.ai
+topics:
+  - consent
+  - privacy
+  - dpdp
+  - compliance
+  - india
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0

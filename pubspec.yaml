@@ -1,0 +1,29 @@
+name: consenzy_example
+description: >-
+  Example Flutter app for the Consenzy DPDP consent SDK (onfinance_consenzy): consent collection, consent check,
+  preferences centre, rights requests and guardian consent.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  # Vendored until the SDK is on pub.dev; then: onfinance_consenzy: ^0.1.0
+  onfinance_consenzy:
+    path: vendor/consenzy-flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # Synthetic data for the in-app demo (same file as the example session server's src/fixtures.json).
+    - assets/demo-fixtures.json
