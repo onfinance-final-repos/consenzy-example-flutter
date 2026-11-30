@@ -7,6 +7,8 @@
 
 import 'package:http/http.dart' as http;
 
+import '../theme/brand.dart' show ReType;
+
 /// A synthetic customer offered on the sign-in screen (`GET /demo-customers`).
 class DemoCustomer {
   const DemoCustomer({required this.externalRef, required this.label, required this.actsThroughGuardian});
@@ -88,6 +90,36 @@ class ConsentCheckResult {
   final DateTime? expiresAt;
 }
 
+/// Who the app is talking to (`GET /organization`), for branding: the name and the kind of regulated entity.
+class Organization {
+  const Organization({required this.name, required this.reType, this.slug});
+
+  factory Organization.fromJson(Map<String, Object?> json) {
+    final name = (json['name'] as String?)?.trim();
+    return Organization(
+      slug: json['slug'] as String?,
+      name: name == null || name.isEmpty ? fallback.name : name,
+      reType: ReType.parse(json['re_type']),
+    );
+  }
+
+  /// The in-app demo's organisation, and what the app shows when `GET /organization` fails.
+  static const fallback = Organization(name: 'Demo Bank', reType: ReType.bank);
+
+  final String? slug;
+  final String name;
+
+  /// `Bank`, `NBFC`, `Insurer`, `AMC` or `Payments`; null or unknown values read as Bank.
+  final ReType reType;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Organization && other.slug == slug && other.name == name && other.reType == reType;
+
+  @override
+  int get hashCode => Object.hash(slug, name, reType);
+}
+
 /// The backend refused or failed a call.
 class BackendException implements Exception {
   const BackendException(this.status, this.message);
@@ -104,8 +136,24 @@ abstract interface class ExampleBackend {
   /// Shown on the home screen, e.g. "In-app demo".
   String get label;
 
+  /// Who the app is talking to, for branding. Never throws: falls back to [Organization.fallback].
+  Future<Organization> organization();
+
   /// Customers the sign-in screen offers.
   Future<List<DemoCustomer>> demoCustomers();
+
+  /// Whether [signUp] works here ("Open an account"). The in-app demo has no sign-up.
+  bool get supportsSignUp;
+
+  /// Opens an account for a new customer (`POST /signup`) and returns them, ready to sign in as `data_principal`.
+  /// [phone] is the 10 typed digits (the server adds +91). Refusals throw [BackendException] with the server's
+  /// plain-words `detail` as the message.
+  Future<DemoCustomer> signUp({
+    required String fullName,
+    required String phone,
+    String? email,
+    String preferredLanguage = 'en',
+  });
 
   /// Mints a principal session for [externalRef]. A real backend derives the customer from its own login instead of
   /// trusting the app; [actingAs] `guardian` only after it has authenticated the parent or lawful guardian.
