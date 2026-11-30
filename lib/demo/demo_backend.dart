@@ -29,8 +29,25 @@ class DemoBackend implements ExampleBackend {
   @override
   bool get allowInsecureHttp => false;
 
+  // The in-app demo is always Demo Bank (what the session server's /organization returns for its demo mode).
+  @override
+  Future<Organization> organization() async => Organization.fromJson(const {'name': 'Demo Bank', 're_type': 'Bank'});
+
   @override
   Future<List<DemoCustomer>> demoCustomers() async => [for (final p in store.principals) DemoCustomer.fromJson(p)];
+
+  // Opening an account needs a session server: the in-app demo's customers are fixed.
+  @override
+  bool get supportsSignUp => false;
+
+  @override
+  Future<DemoCustomer> signUp({
+    required String fullName,
+    required String phone,
+    String? email,
+    String preferredLanguage = 'en',
+  }) async =>
+      throw UnsupportedError('Opening an account needs a session server (Developer settings).');
 
   @override
   Future<SessionGrant> mintSession({required String externalRef, String actingAs = 'data_principal'}) async {

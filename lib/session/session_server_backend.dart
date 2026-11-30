@@ -10,10 +10,15 @@ import 'package:http/http.dart' as http;
 
 import 'backend.dart';
 
+const _sessionServerUrlDefine = String.fromEnvironment('SESSION_SERVER_URL');
+
+/// Whether the build named a session server (`--dart-define=SESSION_SERVER_URL=…`). The app then starts in Session
+/// server mode instead of the in-app demo.
+bool get sessionServerUrlFromBuild => _sessionServerUrlDefine.isNotEmpty;
+
 /// Default session server URL: `--dart-define=SESSION_SERVER_URL=…`, else the emulator/simulator loopback address.
 String defaultSessionServerUrl() {
-  const fromDefine = String.fromEnvironment('SESSION_SERVER_URL');
-  if (fromDefine.isNotEmpty) return fromDefine;
+  if (_sessionServerUrlDefine.isNotEmpty) return _sessionServerUrlDefine;
   // The Android emulator reaches the host machine at 10.0.2.2; the iOS simulator shares the host's localhost.
   return defaultTargetPlatform == TargetPlatform.android ? 'http://10.0.2.2:8787' : 'http://localhost:8787';
 }
@@ -38,10 +43,43 @@ class SessionServerBackend implements ExampleBackend {
   @override
   bool get allowInsecureHttp => kDebugMode;
 
+  // GET /organization: {slug, name, re_type} for branding. Same base URL as /demo-customers, so a multi-organisation
+  // server's /o/<slug> prefix is kept. Any failure falls back to Demo Bank: branding never blocks sign-in.
+  @override
+  Future<Organization> organization() async {
+    try {
+      final body = await _call('GET', '/organization');
+      return Organization.fromJson((body! as Map).cast<String, Object?>());
+    } catch (_) {
+      return Organization.fallback;
+    }
+  }
+
   @override
   Future<List<DemoCustomer>> demoCustomers() async {
     final body = await _call('GET', '/demo-customers');
     return [for (final c in body as List) DemoCustomer.fromJson((c as Map).cast<String, Object?>())];
+  }
+
+  @override
+  bool get supportsSignUp => true;
+
+  // POST /signup: the server creates the customer (in live mode, a Consenzy principal) and adds them to the customers
+  // it lets the app sign in as. A real backend would do this as part of its own account opening.
+  @override
+  Future<DemoCustomer> signUp({
+    required String fullName,
+    required String phone,
+    String? email,
+    String preferredLanguage = 'en',
+  }) async {
+    final body = await _call('POST', '/signup', {
+      'full_name': fullName,
+      'phone': phone,
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      'preferred_language': preferredLanguage,
+    });
+    return DemoCustomer.fromJson((body! as Map).cast<String, Object?>());
   }
 
   // POST /session: the session provider behind ConsentSession (see lib/session/app_session.dart).
@@ -60,14 +98,18 @@ class SessionServerBackend implements ExampleBackend {
     return ConsentCheckResult.fromJson((body as Map).cast<String, Object?>());
   }
 
+  /// Names this app to the session server, which then uses the key of the matching registered application in
+  /// Consenzy (Settings › Applications), so the sessions, consents and requests made here record "Flutter app".
+  static const appHeaders = {'x-consenzy-app': 'flutter'};
+
   Future<Object?> _call(String method, String path, [Map<String, Object?>? json]) async {
     final uri = serverUrl.replace(path: '${serverUrl.path}$path');
     final http.Response res;
     try {
       res = method == 'GET'
-          ? await _client.get(uri).timeout(const Duration(seconds: 15))
+          ? await _client.get(uri, headers: appHeaders).timeout(const Duration(seconds: 15))
           : await _client
-              .post(uri, headers: {'content-type': 'application/json'}, body: jsonEncode(json))
+              .post(uri, headers: {...appHeaders, 'content-type': 'application/json'}, body: jsonEncode(json))
               .timeout(const Duration(seconds: 15));
     } on Exception catch (e) {
       throw BackendException(0, 'Session server unreachable at $serverUrl ($e)');

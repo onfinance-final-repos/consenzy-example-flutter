@@ -59,6 +59,18 @@ class AppSession {
   Future<ConsentCheckResult> checkConsent(String purposeCode) =>
       backend.checkConsent(externalRef: externalRef, purposeCode: purposeCode);
 
+  /// Records consent for the purposes with these [purposeCodes] in the current notice (e.g. `marketing` from the
+  /// Home or Offers "Turn on" buttons): the same `giveConsent` call as the consent screen, with just those ids.
+  Future<List<Consent>> giveConsentFor(List<String> purposeCodes) async {
+    final notice = await session.currentNotice();
+    final ids = [
+      for (final p in notice.purposes)
+        if (purposeCodes.contains(p.code)) p.id
+    ];
+    if (ids.isEmpty) throw StateError('The privacy notice has no "${purposeCodes.join(', ')}" purpose.');
+    return session.giveConsent(notice.id, ids);
+  }
+
   /// Revokes the session server-side (`POST /v1/me/logout`) and releases the client.
   Future<void> logout() async {
     try {
